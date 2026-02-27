@@ -1,0 +1,1694 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SozialAssist Observability Platform</title>
+<script src="https://d3js.org/d3.v7.min.js"></script>
+<script src="https://unpkg.com/d3-sankey@0.12.3/dist/d3-sankey.min.js"></script>
+<style>
+:root {
+  --primary: #1a3a5c;
+  --secondary: #2563eb;
+  --success: #16a34a;
+  --warning: #ea580c;
+  --danger: #dc2626;
+  --warning-bg: #fff7ed;
+  --danger-bg: #fef2f2;
+  --success-bg: #f0fdf4;
+  --neutral: #6b7280;
+  --bg: #f1f5f9;
+  --card-bg: #ffffff;
+  --border: #e2e8f0;
+  --text: #1e293b;
+  --text-muted: #64748b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-width: 1200px; }
+
+/* NAV */
+#topnav {
+  background: var(--primary);
+  color: white;
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+.nav-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 24px 6px;
+  border-bottom: 1px solid rgba(255,255,255,0.15);
+}
+.nav-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  display: flex; align-items: center; gap: 10px;
+}
+.nav-title .badge { background: var(--secondary); padding: 2px 8px; border-radius: 4px; font-size: 0.65rem; font-weight: 600; letter-spacing: 0.05em; }
+.nav-info { font-size: 0.82rem; color: rgba(255,255,255,0.75); }
+.nav-tabs {
+  display: flex;
+  padding: 0 16px;
+  gap: 2px;
+}
+.nav-tab {
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.7);
+  padding: 8px 14px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  transition: all 0.15s;
+  white-space: nowrap;
+  font-family: inherit;
+}
+.nav-tab:hover { color: white; background: rgba(255,255,255,0.08); }
+.nav-tab.active { color: white; border-bottom-color: #60a5fa; font-weight: 600; }
+
+/* MAIN */
+#main { margin-top: 88px; padding: 20px 24px 40px; }
+.scene { display: none; }
+.scene.active { display: block; }
+
+/* CARDS */
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+}
+.card-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 12px;
+  display: flex; align-items: center; gap: 8px;
+}
+.section-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--secondary);
+  display: flex; align-items: center; gap: 10px;
+}
+
+/* BUTTONS */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s;
+  text-decoration: none;
+}
+.btn-primary { background: var(--secondary); color: white; }
+.btn-primary:hover { background: #1d4ed8; }
+.btn-danger { background: var(--danger); color: white; }
+.btn-danger:hover { background: #b91c1c; }
+.btn-warning { background: var(--warning); color: white; }
+.btn-warning:hover { background: #c2410c; }
+.btn-success { background: var(--success); color: white; }
+.btn-success:hover { background: #15803d; }
+.btn-outline { background: white; color: var(--secondary); border: 1.5px solid var(--secondary); }
+.btn-outline:hover { background: #eff6ff; }
+.btn-gray { background: #e2e8f0; color: var(--text); }
+.btn-gray:hover { background: #cbd5e1; }
+.btn-lg { padding: 10px 22px; font-size: 0.92rem; }
+
+/* TAGS */
+.tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tag-red { background: #fee2e2; color: #991b1b; }
+.tag-orange { background: #ffedd5; color: #9a3412; }
+.tag-yellow { background: #fef9c3; color: #854d0e; }
+.tag-blue { background: #dbeafe; color: #1e40af; }
+.tag-green { background: #dcfce7; color: #14532d; }
+.tag-purple { background: #f3e8ff; color: #6b21a8; }
+.tag-gray { background: #f1f5f9; color: #475569; }
+
+/* ANOMALIE BANNER */
+.anomalie-banner {
+  background: #fffbeb;
+  border: 1.5px solid #fbbf24;
+  border-radius: 10px;
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+.anomalie-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #92400e;
+  margin-bottom: 12px;
+  display: flex; align-items: center; gap: 8px;
+}
+.pattern-card {
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+.pattern-orange {
+  background: #fff7ed;
+  border: 1.5px solid var(--warning);
+}
+.pattern-red {
+  background: #fef2f2;
+  border: 1.5px solid var(--danger);
+}
+.pattern-title { font-weight: 700; font-size: 0.88rem; margin-bottom: 4px; }
+.pattern-desc { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 8px; }
+.pattern-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* STATS ROW */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.stat-card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+  text-align: center;
+}
+.stat-number { font-size: 1.8rem; font-weight: 800; color: var(--primary); }
+.stat-label { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+.stat-card.danger .stat-number { color: var(--danger); }
+.stat-card.warning .stat-number { color: var(--warning); }
+.stat-card.success .stat-number { color: var(--success); }
+
+/* TABLE */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.83rem;
+}
+.data-table th {
+  background: #f8fafc;
+  padding: 9px 12px;
+  text-align: left;
+  font-weight: 700;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 2px solid var(--border);
+}
+.data-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.data-table tr:hover td { background: #f8fafc; }
+.data-table tr.clickable { cursor: pointer; }
+.data-table tr.clickable:hover td { background: #eff6ff; }
+
+.dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.dot-red { background: var(--danger); }
+.dot-yellow { background: #eab308; }
+.dot-green { background: var(--success); }
+
+/* VULN ICONS */
+.vuln-icons { display: flex; gap: 4px; }
+.vuln-icon {
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 700;
+  background: #e0e7ff;
+  color: #3730a3;
+  title: '';
+}
+
+/* PROGRESS BAR */
+.progress-bar-wrap { background: #e2e8f0; border-radius: 99px; height: 8px; }
+.progress-bar-fill { height: 8px; border-radius: 99px; transition: width 0.3s; }
+
+/* TWO-COLUMN LAYOUT */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+
+/* DOCUMENT PANEL */
+.doc-paper {
+  background: #fafafa;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 20px;
+  font-family: 'Courier New', monospace;
+  font-size: 0.8rem;
+  line-height: 1.9;
+  min-height: 320px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  position: relative;
+}
+.doc-header { text-align: center; font-weight: 700; font-size: 0.9rem; margin-bottom: 12px; border-bottom: 1px solid #ccc; padding-bottom: 8px; }
+.doc-line { margin: 4px 0; }
+.hl-green { background: #bbf7d0; padding: 1px 3px; border-radius: 3px; }
+.hl-yellow { background: #fef08a; padding: 1px 3px; border-radius: 3px; }
+.hl-red { background: #fecaca; padding: 1px 3px; border-radius: 3px; }
+.conf-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 99px;
+  margin-left: 4px;
+  font-family: 'Segoe UI', sans-serif;
+  vertical-align: middle;
+}
+.conf-high { background: #dcfce7; color: #14532d; }
+.conf-med { background: #fef9c3; color: #854d0e; }
+.conf-low { background: #fee2e2; color: #991b1b; }
+
+.doc-legend { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 0.75rem; }
+.legend-box { width: 14px; height: 14px; border-radius: 3px; }
+
+/* INTERP CARDS */
+.interp-card {
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 10px;
+  border: 1.5px solid var(--border);
+}
+.interp-a { border-color: #fbbf24; background: #fffbeb; }
+.interp-b { border-color: #93c5fd; background: #eff6ff; }
+.interp-title { font-weight: 700; font-size: 0.88rem; margin-bottom: 6px; }
+.interp-value { font-size: 1.1rem; font-weight: 800; margin-bottom: 4px; }
+.interp-impact { font-size: 0.78rem; color: var(--text-muted); }
+
+/* DECISION TREE */
+.tree-container { overflow-x: auto; }
+.tree-layout { display: flex; gap: 0; flex-direction: column; align-items: flex-start; }
+.tree-row { display: flex; gap: 16px; margin-bottom: 16px; align-items: flex-start; width: 100%; }
+.tree-node {
+  background: white;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 16px;
+  min-width: 200px;
+  max-width: 280px;
+  flex: 1;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+.tree-node.warning-node { border-color: var(--warning); background: #fff7ed; }
+.tree-node.root-node { border-color: var(--secondary); border-width: 2px; }
+.tree-node-label { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); margin-bottom: 4px; }
+.tree-node-value { font-size: 0.95rem; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+.tree-node-conf { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 6px; }
+.tree-connector { text-align: center; color: var(--text-muted); font-size: 1.2rem; margin: 4px 0; }
+.decision-banner {
+  background: var(--danger);
+  color: white;
+  border-radius: 10px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.decision-banner.success-banner { background: var(--success); }
+.decision-text { font-size: 1.1rem; font-weight: 800; }
+.decision-conf { font-size: 0.85rem; opacity: 0.85; }
+
+/* SHAP */
+.shap-bar-wrap { margin-bottom: 8px; }
+.shap-label { font-size: 0.8rem; margin-bottom: 3px; font-weight: 600; }
+.shap-bar-row { display: flex; align-items: center; gap: 8px; }
+.shap-bar-neg-side { display: flex; justify-content: flex-end; flex: 1; }
+.shap-bar-pos-side { display: flex; justify-content: flex-start; flex: 1; }
+.shap-bar { height: 22px; border-radius: 3px; display: flex; align-items: center; padding: 0 6px; font-size: 0.72rem; font-weight: 700; color: white; min-width: 40px; }
+.shap-bar-neg { background: #ef4444; justify-content: flex-end; }
+.shap-bar-pos { background: #3b82f6; justify-content: flex-start; }
+.shap-zero { width: 2px; background: #334155; height: 32px; }
+.shap-result { font-size: 1rem; font-weight: 700; color: var(--primary); margin: 12px 0 4px; }
+
+/* FAIRNESS */
+.fairness-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+  border: 1px solid var(--border);
+}
+.fairness-item-red { background: #fef2f2; border-color: #fca5a5; }
+.fairness-item-orange { background: #fff7ed; border-color: #fdba74; }
+.fairness-item-yellow { background: #fefce8; border-color: #fde047; }
+.fairness-item-green { background: #f0fdf4; border-color: #86efac; }
+.fairness-badge { font-size: 0.65rem; font-weight: 700; border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+.fb-red { background: #dc2626; color: white; }
+.fb-orange { background: #ea580c; color: white; }
+.fb-yellow { background: #ca8a04; color: white; }
+.fb-green { background: #16a34a; color: white; }
+.fairness-feature { font-weight: 700; }
+.fairness-desc { font-size: 0.77rem; color: var(--text); margin-top: 2px; }
+
+/* OVERRIDE */
+.override-ai {
+  background: #f8fafc;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  opacity: 0.75;
+}
+.overridden { text-decoration: line-through; color: var(--danger); font-weight: 700; font-size: 1rem; }
+.override-form .form-group { margin-bottom: 12px; }
+.override-form label { display: block; font-size: 0.8rem; font-weight: 700; margin-bottom: 5px; color: var(--text); }
+.override-form select, .override-form textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 0.82rem;
+  background: white;
+}
+.override-form textarea { resize: vertical; min-height: 100px; }
+.override-form .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; }
+.impact-preview { background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 10px; padding: 16px; }
+.impact-amount { font-size: 1.6rem; font-weight: 800; color: var(--success); margin-bottom: 4px; }
+.impact-row { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
+.impact-row span:last-child { font-weight: 600; color: var(--text); }
+
+/* AUDIT TIMELINE */
+.timeline { position: relative; padding-left: 32px; }
+.timeline::before { content: ''; position: absolute; left: 14px; top: 0; bottom: 0; width: 2px; background: var(--border); }
+.tl-entry { position: relative; margin-bottom: 18px; }
+.tl-dot {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  position: absolute;
+  left: -25px;
+  top: 4px;
+  border: 2px solid white;
+}
+.tl-dot-system { background: #3b82f6; }
+.tl-dot-agent { background: var(--success); }
+.tl-dot-human { background: var(--warning); }
+.tl-dot-bias { background: #9333ea; }
+.tl-time { font-size: 0.75rem; color: var(--text-muted); margin-bottom: 3px; }
+.tl-header { display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+.actor-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+  letter-spacing: 0.04em;
+}
+.actor-system { background: #dbeafe; color: #1e40af; }
+.actor-agent { background: #dcfce7; color: #14532d; }
+.actor-human { background: #ffedd5; color: #9a3412; }
+.actor-bias { background: #f3e8ff; color: #6b21a8; }
+.tl-desc { font-size: 0.82rem; color: var(--text); line-height: 1.5; }
+.tl-warning { color: var(--warning); font-weight: 700; }
+
+/* SUMMARY BOX */
+.summary-box {
+  background: white;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin-top: 16px;
+}
+.summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 20px; }
+.summary-item { font-size: 0.83rem; }
+.summary-item .key { color: var(--text-muted); margin-bottom: 2px; }
+.summary-item .val { font-weight: 700; color: var(--text); }
+
+/* SANKEY */
+#sankey-container { width: 100%; min-height: 440px; }
+
+/* ALERT BOX */
+.alert-box {
+  padding: 12px 16px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  font-size: 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.alert-red { background: #fef2f2; border: 1.5px solid #fca5a5; color: #7f1d1d; }
+.alert-orange { background: #fff7ed; border: 1.5px solid #fdba74; color: #7c2d12; }
+.alert-green { background: #f0fdf4; border: 1.5px solid #86efac; color: #14532d; }
+
+/* PROGRESS INDICATOR */
+.progress-indicator { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.progress-text { font-size: 0.85rem; font-weight: 700; color: var(--primary); }
+
+/* NAV BTNS */
+.nav-btns { display: flex; justify-content: space-between; margin-top: 16px; }
+
+.info-box {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 0.83rem;
+  color: #1e3a8a;
+  margin-bottom: 16px;
+}
+</style>
+</head>
+<body>
+
+<!-- TOP NAVIGATION -->
+<nav id="topnav">
+  <div class="nav-top">
+    <div class="nav-title">
+      <span class="badge">AI OBS</span>
+      SozialAssist Observability Platform
+    </div>
+    <div class="nav-info">08:15 Uhr | Sachbearbeiterin: Katrin Bergmann</div>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="showScene(1)">1 · Mein Arbeitsvorrat</button>
+    <button class="nav-tab" onclick="showScene(2)">2 · Dokumentenerfassung</button>
+    <button class="nav-tab" onclick="showScene(3)">3 · Antragsfluss</button>
+    <button class="nav-tab" onclick="showScene(4)">4 · Einzelfall-Analyse</button>
+    <button class="nav-tab" onclick="showScene(5)">5 · Erklärbarkeit &amp; Fairness</button>
+    <button class="nav-tab" onclick="showScene(6)">6 · Menschliche Korrektur</button>
+    <button class="nav-tab" onclick="showScene(7)">7 · Audit Trail</button>
+  </div>
+</nav>
+
+<main id="main">
+
+<!-- ============================================================ -->
+<!-- SCENE 1: MEIN ARBEITSVORRAT -->
+<!-- ============================================================ -->
+<div id="scene1" class="scene active">
+  <div class="section-title">
+    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+    Mein Arbeitsvorrat
+  </div>
+
+  <!-- ANOMALIE BANNER -->
+  <div class="anomalie-banner">
+    <div class="anomalie-title">
+      <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+      Erkannte Muster – Systemische Auffälligkeiten
+    </div>
+
+    <div class="pattern-card pattern-orange">
+      <div class="pattern-title" style="color:#9a3412;">23 Anträge Bürgergeld – identisches Dokumentenproblem</div>
+      <div class="pattern-desc">Alle Gehaltsnachweise vom Arbeitgeber Metallwerk Rhein GmbH mit niedriger OCR-Konfidenz. Vermutliche Ursache: schlechte Druckqualität.</div>
+      <div class="pattern-actions">
+        <button class="btn btn-outline" style="font-size:0.77rem;">Alle 23 Fälle öffnen</button>
+        <button class="btn btn-warning" style="font-size:0.77rem;" onclick="showScene(2)">Als Sammelvorgang bearbeiten →</button>
+        <button class="btn btn-gray" style="font-size:0.77rem;">An IT eskalieren</button>
+      </div>
+    </div>
+
+    <div class="pattern-card pattern-red">
+      <div class="pattern-title" style="color:#7f1d1d;">Wohngeld-Ablehnungsquote seit 3 Tagen bei 38% (Vormonat: 12%)</div>
+      <div class="pattern-desc">14 Fälle mit Fairness-Flags in dieser Kohorte.</div>
+      <div class="pattern-actions">
+        <button class="btn btn-danger" style="font-size:0.77rem;" onclick="showScene(3)">Kohorte analysieren →</button>
+        <button class="btn btn-gray" style="font-size:0.77rem;">An Teamleitung eskalieren</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-number">347</div>
+      <div class="stat-label">über Nacht verarbeitet</div>
+    </div>
+    <div class="stat-card success">
+      <div class="stat-number">289</div>
+      <div class="stat-label">bereit als Bescheidentwürfe</div>
+    </div>
+    <div class="stat-card warning">
+      <div class="stat-number">58</div>
+      <div class="stat-label">brauchen Aufmerksamkeit</div>
+    </div>
+    <div class="stat-card danger">
+      <div class="stat-number">4</div>
+      <div class="stat-label">Fristen kritisch</div>
+    </div>
+  </div>
+
+  <!-- CASE TABLE -->
+  <div class="card" style="padding: 0; overflow:hidden;">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Fristampel</th>
+          <th>Leistungsart &amp; Betrag</th>
+          <th>Eskalationsgrund</th>
+          <th>Vulnerabilität</th>
+          <th>Präzedenzfälle</th>
+          <th>Aktion</th>
+        </tr>
+      </thead>
+      <tbody>
+        <!-- ROW 1 - RED deadline -->
+        <tr>
+          <td style="font-family:monospace;font-size:0.77rem;color:#64748b;">BG-4471</td>
+          <td><span class="dot dot-red" title="Frist kritisch"></span></td>
+          <td><strong>Bürgergeld</strong><br><span style="font-size:0.75rem;color:#64748b;">Familie Yilmaz – 843 €/Monat</span></td>
+          <td><span class="tag tag-orange">Konfidenz &lt;85%</span> <span class="tag tag-red">Dokument unklar</span></td>
+          <td><div class="vuln-icons"><span class="vuln-icon" title="Kinder im Haushalt">K</span><span class="vuln-icon" title="Sprache">S</span></div></td>
+          <td><span class="tag tag-blue">3</span></td>
+          <td><button class="btn btn-primary" style="font-size:0.75rem;padding:5px 10px;" onclick="showScene(2)">Öffnen</button></td>
+        </tr>
+        <!-- ROW 2 - RED -->
+        <tr>
+          <td style="font-family:monospace;font-size:0.77rem;color:#64748b;">WG-7823</td>
+          <td><span class="dot dot-red" title="Frist kritisch"></span></td>
+          <td><strong>Wohngeld</strong><br><span style="font-size:0.75rem;color:#64748b;">Familie Nguyen – 180 €/Monat</span></td>
+          <td><span class="tag tag-red">Fairness-Flag</span> <span class="tag tag-orange">Regelkollision</span></td>
+          <td><div class="vuln-icons"><span class="vuln-icon" title="Kinder">K</span><span class="vuln-icon" title="Migrationshintergrund">M</span></div></td>
+          <td><span class="tag tag-blue">7</span></td>
+          <td><button class="btn btn-danger" style="font-size:0.75rem;padding:5px 10px;" onclick="showScene(4)">Öffnen</button></td>
+        </tr>
+        <!-- ROW 3 - RED -->
+        <tr>
+          <td style="font-family:monospace;font-size:0.77rem;color:#64748b;">BG-4482</td>
+          <td><span class="dot dot-red" title="Frist kritisch"></span></td>
+          <td><strong>Bürgergeld</strong><br><span style="font-size:0.75rem;color:#64748b;">Herr Kowalski – 502 €/Monat</span></td>
+          <td><span class="tag tag-red">Widerspruch</span></td>
+          <td><div class="vuln-icons"><span class="vuln-icon" title="Ältere Person">Ä</span></div></td>
+          <td><span class="tag tag-blue">12</span></td>
+          <td><button class="btn btn-primary" style="font-size:0.75rem;padding:5px 10px;">Öffnen</button></td>
+        </tr>
+        <!-- ROW 4 - RED -->
+        <tr>
+          <td style="font-family:monospace;font-size:0.77rem;color:#64748b;">KG-0338</td>
+          <td><span class="dot dot-red" title="Frist kritisch"></span></td>
+          <td><strong>Kinderzuschlag</strong><br><span style="font-size:0.75rem;color:#64748b;">Familie Özdemir – 250 €/Monat</span></td>
+          <td><span class="tag tag-orange">Konfidenz &lt;85%</span></td>
+          <td><div class="vuln-icons"><span class="vuln-icon" title="Kinder">K</span><span class="vuln-icon" title="Einkommensschwach">E</span></div></td>
+          <td><span class="tag tag-blue">2</span></td>
+          <td><button class="btn btn-primary" style="font-size:0.75rem;padding:5px 10px;">Öffnen</button></td>
+        </tr>
+        <!-- ROW 5 - YELLOW -->
+        <tr>
+          <td style="font-family:monospace;font-size:0.77rem;color:#64748b;">BG-4455</td>
+          <td><span class="dot dot-yellow" title="Frist bald"></span></td>
+          <td><strong>Bürgergeld</strong><br><span style="font-size:0.75rem;color:#64748b;">Fr. Müller-Hoffmann – 612 €/Monat</span></td>
+          <td><span class="tag tag-orange">Dokument unklar</span></td>
+          <td><div class="vuln-icons"><span class="vuln-icon" title="Behinderung">B</span></div></td>
+          <td><span class="tag tag-blue">5</span></td>
+          <td><button class="btn btn-primary" style="font-size:0.75rem;padding:5px 10px;">Öffnen</button></td>
+        </tr>
+        <!-- ROW 6 - YELLOW -->
+        <tr>
+          <td style="font-family:monospace;font-size:0.77rem;color:#64748b;">WG-7801</td>
+          <td><span class="dot dot-yellow" title="Frist bald"></span></td>
+          <td><strong>Wohngeld</strong><br><span style="font-size:0.75rem;color:#64748b;">Ehepaar Schneider – 95 €/Monat</span></td>
+          <td><span class="tag tag-red">Fairness-Flag</span></td>
+          <td><div class="vuln-icons"><span class="vuln-icon" title="Rentner">R</span></div></td>
+          <td><span class="tag tag-blue">4</span></td>
+          <td><button class="btn btn-primary" style="font-size:0.75rem;padding:5px 10px;">Öffnen</button></td>
+        </tr>
+        <!-- ROW 7 - YELLOW -->
+        <tr>
+          <td style="font-family:monospace;font-size:0.77rem;color:#64748b;">BG-4463</td>
+          <td><span class="dot dot-yellow" title="Frist bald"></span></td>
+          <td><strong>Bürgergeld</strong><br><span style="font-size:0.75rem;color:#64748b;">Hr. Abramowitz – 701 €/Monat</span></td>
+          <td><span class="tag tag-orange">Regelkollision</span></td>
+          <td><div class="vuln-icons"><span class="vuln-icon" title="Pflege">P</span></div></td>
+          <td><span class="tag tag-blue">8</span></td>
+          <td><button class="btn btn-primary" style="font-size:0.75rem;padding:5px 10px;">Öffnen</button></td>
+        </tr>
+        <!-- ROW 8 - GREEN -->
+        <tr>
+          <td style="font-family:monospace;font-size:0.77rem;color:#64748b;">WG-7815</td>
+          <td><span class="dot dot-green" title="Frist ok"></span></td>
+          <td><strong>Wohngeld</strong><br><span style="font-size:0.75rem;color:#64748b;">Fr. Santos – 140 €/Monat</span></td>
+          <td><span class="tag tag-yellow">Konfidenz &lt;85%</span></td>
+          <td><div class="vuln-icons"><span class="vuln-icon" title="Alleinerziehend">A</span></div></td>
+          <td><span class="tag tag-blue">1</span></td>
+          <td><button class="btn btn-primary" style="font-size:0.75rem;padding:5px 10px;">Öffnen</button></td>
+        </tr>
+        <!-- ROW 9 - GREEN -->
+        <tr>
+          <td style="font-family:monospace;font-size:0.77rem;color:#64748b;">KG-0341</td>
+          <td><span class="dot dot-green" title="Frist ok"></span></td>
+          <td><strong>Kinderzuschlag</strong><br><span style="font-size:0.75rem;color:#64748b;">Familie Weber – 375 €/Monat</span></td>
+          <td><span class="tag tag-gray">OK</span></td>
+          <td><div class="vuln-icons"><span class="vuln-icon" title="Kinder">K</span></div></td>
+          <td><span class="tag tag-blue">0</span></td>
+          <td><button class="btn btn-primary" style="font-size:0.75rem;padding:5px 10px;">Öffnen</button></td>
+        </tr>
+        <!-- ROW 10 - GREEN -->
+        <tr>
+          <td style="font-family:monospace;font-size:0.77rem;color:#64748b;">BG-4490</td>
+          <td><span class="dot dot-green" title="Frist ok"></span></td>
+          <td><strong>Bürgergeld</strong><br><span style="font-size:0.75rem;color:#64748b;">Hr. Braun – 528 €/Monat</span></td>
+          <td><span class="tag tag-gray">Bescheidentwurf</span></td>
+          <td><div class="vuln-icons"></div></td>
+          <td><span class="tag tag-blue">2</span></td>
+          <td><button class="btn btn-primary" style="font-size:0.75rem;padding:5px 10px;">Öffnen</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SCENE 2: DOKUMENTENERFASSUNG -->
+<!-- ============================================================ -->
+<div id="scene2" class="scene">
+  <div class="section-title">
+    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+    Dokumentenerfassung
+  </div>
+
+  <div class="card" style="background:#eff6ff;border-color:#bfdbfe;padding:12px 16px;margin-bottom:12px;">
+    <strong style="color:#1e40af;font-size:0.88rem;">Sammelvorgang: 23 Fälle Metallwerk Rhein GmbH</strong>
+    <span style="color:#3b82f6;font-size:0.82rem;margin-left:12px;">Aktuell: Antrag #2024-BG-4471 – Familie Yilmaz</span>
+  </div>
+
+  <!-- PROGRESS -->
+  <div class="progress-indicator">
+    <span class="progress-text">Fall 1 von 23</span>
+    <div style="flex:1;">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" style="width:4.3%;background:var(--secondary);"></div>
+      </div>
+    </div>
+    <span style="font-size:0.78rem;color:var(--text-muted);">4%</span>
+  </div>
+
+  <div class="two-col">
+    <!-- LEFT: DOCUMENT -->
+    <div>
+      <div class="card-title">Dokument: Lohnnachweis Oktober 2024</div>
+      <div class="doc-paper">
+        <div class="doc-header">
+          METALLWERK RHEIN GMBH<br>
+          <span style="font-size:0.72rem;font-weight:400;">Lohnabrechnung / Entgeltnachweis</span>
+        </div>
+        <div class="doc-line">
+          <span class="hl-green">Arbeitgeber: Metallwerk Rhein GmbH</span>
+          <span class="conf-badge conf-high">97%</span>
+        </div>
+        <div class="doc-line">
+          Anschrift: Industriestr. 47, 47198 Duisburg
+        </div>
+        <div class="doc-line" style="margin-top:10px;">
+          Arbeitnehmer: Ahmet Yilmaz
+        </div>
+        <div class="doc-line">
+          <span class="hl-green">Abrechnungszeitraum: Oktober 2024</span>
+          <span class="conf-badge conf-high">95%</span>
+        </div>
+        <div class="doc-line">
+          Steuerklasse: I &nbsp;&nbsp; Sozialversicherung: pflichtig
+        </div>
+        <div class="doc-line" style="margin-top:10px;">
+          ─────────────────────────────────────
+        </div>
+        <div class="doc-line">
+          Grundgehalt (Tarif):&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 2.350,00 €
+        </div>
+        <div class="doc-line">
+          Schichtzulage:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; &nbsp;&nbsp;&nbsp;497,00 €
+        </div>
+        <div class="doc-line">
+          ─────────────────────────────────────
+        </div>
+        <div class="doc-line">
+          <span class="hl-yellow">Bruttoeinkommen: 2.8?7,00 €</span>
+          <span class="conf-badge conf-med">68%</span>
+        </div>
+        <div class="doc-line">
+          Steuerabzug:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 412,00 €
+        </div>
+        <div class="doc-line">
+          Sozialversicherung:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 521,00 €
+        </div>
+        <div class="doc-line">
+          ─────────────────────────────────────
+        </div>
+        <div class="doc-line">
+          Nettoeinkommen:&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 1.9?4,00 €
+        </div>
+        <div class="doc-line" style="margin-top:12px;">
+          <span class="hl-red">Handschriftlicher Vermerk: [unleserlich]</span>
+          <span class="conf-badge conf-low">23%</span>
+        </div>
+        <div class="doc-line" style="margin-top:10px; font-size:0.68rem; color:#94a3b8;">
+          Duisburg, 31.10.2024&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; [Stempel: Metallwerk Rhein]
+        </div>
+      </div>
+
+      <div class="doc-legend">
+        <div class="legend-item">
+          <div class="legend-box" style="background:#bbf7d0;"></div>
+          <span>Hohe Konfidenz (&gt;90%)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-box" style="background:#fef08a;"></div>
+          <span>Mittlere Konfidenz (60–89%)</span>
+        </div>
+        <div class="legend-item">
+          <div class="legend-box" style="background:#fecaca;"></div>
+          <span>Niedrige Konfidenz (&lt;60%)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: AI INTERPRETATIONS -->
+    <div>
+      <div class="card-title">KI-Interpretationen</div>
+
+      <div class="interp-card interp-a">
+        <div class="interp-title">
+          Interpretation A
+          <span class="tag tag-yellow" style="margin-left:8px;">68% Wahrscheinlichkeit</span>
+        </div>
+        <div class="interp-value">Brutto 2.847,00 €</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+          <div class="progress-bar-wrap" style="flex:1;">
+            <div class="progress-bar-fill" style="width:68%;background:#eab308;"></div>
+          </div>
+          <span style="font-size:0.75rem;font-weight:700;color:#854d0e;">68%</span>
+        </div>
+        <div class="interp-impact">
+          <strong>Einkommenseinschätzung:</strong> Über Freibetragsgrenze<br>
+          <span style="color:var(--danger);font-weight:600;">→ Anspruchsminderung</span>
+        </div>
+      </div>
+
+      <div class="interp-card interp-b">
+        <div class="interp-title">
+          Interpretation B
+          <span class="tag tag-blue" style="margin-left:8px;">32% Wahrscheinlichkeit</span>
+        </div>
+        <div class="interp-value">Brutto 2.347,00 €</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+          <div class="progress-bar-wrap" style="flex:1;">
+            <div class="progress-bar-fill" style="width:32%;background:#3b82f6;"></div>
+          </div>
+          <span style="font-size:0.75rem;font-weight:700;color:#1e40af;">32%</span>
+        </div>
+        <div class="interp-impact">
+          <strong>Einkommenseinschätzung:</strong> Unter Freibetragsgrenze<br>
+          <span style="color:var(--success);font-weight:600;">→ Voller Anspruch</span>
+        </div>
+      </div>
+
+      <div class="alert-box alert-orange" style="margin-top:12px;">
+        <strong>Differenz: 500 €/Monat im Bürgergeld-Anspruch</strong>
+        <span style="font-size:0.78rem;">Eine Fehlinterpretation hat erhebliche finanzielle Auswirkungen.</span>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;">
+        <button class="btn btn-warning">Interpretation A bestätigen</button>
+        <button class="btn btn-primary">Interpretation B bestätigen</button>
+        <button class="btn btn-outline">Original anfordern</button>
+      </div>
+
+      <div class="card" style="margin-top:16px;padding:14px;background:#f8fafc;">
+        <div style="font-size:0.8rem;font-weight:700;color:var(--primary);margin-bottom:8px;">Weitere Dokumente in diesem Fall</div>
+        <div style="font-size:0.78rem;color:var(--text-muted);line-height:1.8;">
+          <div style="display:flex;justify-content:space-between;"><span>Personalausweis</span><span class="tag tag-green">98%</span></div>
+          <div style="display:flex;justify-content:space-between;"><span>Mietvertrag</span><span class="tag tag-green">94%</span></div>
+          <div style="display:flex;justify-content:space-between;"><span>Kontoauszug Oktober</span><span class="tag tag-green">91%</span></div>
+          <div style="display:flex;justify-content:space-between;"><span>Lohnnachweis Oktober</span><span class="tag tag-yellow">68%</span></div>
+          <div style="display:flex;justify-content:space-between;"><span>Krankenkassennachweis</span><span class="tag tag-green">96%</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="nav-btns">
+    <button class="btn btn-gray" onclick="showScene(1)">&larr; Zurück zum Arbeitsvorrat</button>
+    <div style="display:flex;gap:10px;">
+      <button class="btn btn-outline">&lt; Vorheriger Fall</button>
+      <button class="btn btn-primary">Nächster Fall &gt;</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SCENE 3: ANTRAGSFLUSS (SANKEY) -->
+<!-- ============================================================ -->
+<div id="scene3" class="scene">
+  <div class="section-title">
+    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+    Antragsfluss – gestern (800 eingegangene Anträge)
+  </div>
+
+  <div class="card">
+    <div id="sankey-container">
+      <svg id="sankey-svg" width="100%" height="440"></svg>
+    </div>
+  </div>
+
+  <div class="alert-box alert-red">
+    <div>
+      <strong>&#9888; Anomalie erkannt:</strong> Wohngeld-Ablehnungsquote heute <strong>38%</strong> vs. Vormonat <strong>12%</strong> – 14 Fälle mit Fairness-Flags in der Wohngeld-Kohorte.
+    </div>
+    <button class="btn btn-danger" onclick="showScene(5)">Kohorte untersuchen &rarr;</button>
+  </div>
+
+  <div class="three-col" style="margin-top:16px;">
+    <div class="card" style="text-align:center;">
+      <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px;">Bürgergeld</div>
+      <div style="font-size:1.4rem;font-weight:800;color:var(--primary);">410</div>
+      <div style="font-size:0.75rem;color:var(--success);">Genehmigungsquote: 88%</div>
+    </div>
+    <div class="card" style="text-align:center;border-color:#fdba74;">
+      <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px;">Wohngeld</div>
+      <div style="font-size:1.4rem;font-weight:800;color:var(--warning);">280</div>
+      <div style="font-size:0.75rem;color:var(--danger);">Ablehnungsquote: 38% &#9650;</div>
+    </div>
+    <div class="card" style="text-align:center;">
+      <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:4px;">Kinderzuschlag</div>
+      <div style="font-size:1.4rem;font-weight:800;color:var(--primary);">110</div>
+      <div style="font-size:0.75rem;color:var(--success);">Genehmigungsquote: 81%</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SCENE 4: EINZELFALL-ANALYSE (DECISION TREE) -->
+<!-- ============================================================ -->
+<div id="scene4" class="scene">
+  <div class="section-title">
+    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+    Einzelfall-Analyse
+  </div>
+
+  <div class="decision-banner">
+    <div>
+      <div class="decision-text">&#9888; ABGELEHNT – Einkommensgrenze überschritten</div>
+      <div class="decision-conf">Antrag #2024-WG-7823 – Familie Nguyen | Kanal: Online-Portal | 15.11.2024 09:15 Uhr</div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:1.4rem;font-weight:800;">91%</div>
+      <div style="font-size:0.78rem;opacity:0.85;">Gesamtkonfidenz</div>
+    </div>
+  </div>
+
+  <div class="tree-container">
+    <!-- ROW 1 -->
+    <div class="tree-row">
+      <div class="tree-node root-node" style="max-width:320px;">
+        <div class="tree-node-label">Haushaltsgröße</div>
+        <div class="tree-node-value">4 Personen</div>
+        <div class="tree-node-conf">Konfidenz: 99%</div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" style="width:99%;background:var(--success);"></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:8px;">
+          <span class="tag tag-green">2 Erwachsene</span>
+          <span class="tag tag-green">2 Kinder (6, 9 Jahre)</span>
+        </div>
+      </div>
+    </div>
+    <div class="tree-connector">&#8595;</div>
+
+    <!-- ROW 2 -->
+    <div class="tree-row">
+      <div class="tree-node" style="max-width:320px;">
+        <div class="tree-node-label">Gesamteinkommen</div>
+        <div class="tree-node-value">3.420 € netto</div>
+        <div class="tree-node-conf">Konfidenz: 87%</div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" style="width:87%;background:var(--secondary);"></div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;flex:1;">
+        <div class="tree-node" style="background:#f8fafc;">
+          <div class="tree-node-label">Person 1</div>
+          <div class="tree-node-value" style="font-size:0.88rem;">2.100 € – Festanstellung</div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <div class="progress-bar-wrap" style="flex:1;"><div class="progress-bar-fill" style="width:96%;background:var(--success);"></div></div>
+            <span style="font-size:0.72rem;font-weight:700;color:var(--success);">96%</span>
+          </div>
+        </div>
+        <div class="tree-node" style="background:#f8fafc;">
+          <div class="tree-node-label">Person 2</div>
+          <div class="tree-node-value" style="font-size:0.88rem;">820 € – Minijob</div>
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+            <div class="progress-bar-wrap" style="flex:1;"><div class="progress-bar-fill" style="width:94%;background:var(--success);"></div></div>
+            <span style="font-size:0.72rem;font-weight:700;color:var(--success);">94%</span>
+          </div>
+          <span class="tag tag-orange" style="font-size:0.68rem;">befristet bis März 2025</span>
+        </div>
+        <div class="tree-node" style="background:#f8fafc;">
+          <div class="tree-node-label">Kindergeld</div>
+          <div class="tree-node-value" style="font-size:0.88rem;">500 €</div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <div class="progress-bar-wrap" style="flex:1;"><div class="progress-bar-fill" style="width:99%;background:var(--success);"></div></div>
+            <span style="font-size:0.72rem;font-weight:700;color:var(--success);">99%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tree-connector">&#8595;</div>
+
+    <!-- ROW 3 -->
+    <div class="tree-row">
+      <div class="tree-node" style="max-width:320px;">
+        <div class="tree-node-label">Wohnkosten</div>
+        <div class="tree-node-value">980 € warm</div>
+        <div class="tree-node-conf">Konfidenz: 93%</div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" style="width:93%;background:var(--success);"></div>
+        </div>
+      </div>
+    </div>
+    <div class="tree-connector">&#8595;</div>
+
+    <!-- ROW 4 -->
+    <div class="tree-row">
+      <div class="tree-node" style="max-width:400px;border-color:var(--danger);background:#fef2f2;">
+        <div class="tree-node-label" style="color:var(--danger);">Einkommensgrenze</div>
+        <div class="tree-node-value">Grenze: 3.280 € für 4 Personen</div>
+        <div style="font-size:0.85rem;font-weight:700;color:var(--danger);margin-bottom:6px;">Überschreitung: <strong>140 €</strong></div>
+        <div class="tree-node-conf">Konfidenz: 99%</div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" style="width:99%;background:var(--danger);"></div>
+        </div>
+      </div>
+    </div>
+    <div class="tree-connector">&#8595;</div>
+
+    <!-- ROW 5 - WARNING NODE -->
+    <div class="tree-row">
+      <div class="tree-node warning-node" style="max-width:400px;">
+        <div class="tree-node-label" style="color:var(--warning);">Härtefallprüfung &#9888;</div>
+        <div class="tree-node-value">KEIN HÄRTEFALL erkannt</div>
+        <div class="tree-node-conf" style="color:var(--warning);font-weight:600;">Konfidenz: 78% – unter Schwellenwert (85%)</div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+          <div class="progress-bar-wrap" style="flex:1;">
+            <div class="progress-bar-fill" style="width:78%;background:var(--warning);"></div>
+          </div>
+          <span style="font-size:0.75rem;font-weight:700;color:var(--warning);">78%</span>
+        </div>
+        <button class="btn btn-warning" style="font-size:0.78rem;" onclick="showScene(5)">SHAP-Analyse öffnen &rarr;</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:20px;display:flex;justify-content:flex-end;gap:10px;">
+    <button class="btn btn-outline" onclick="showScene(1)">&larr; Zurück</button>
+    <button class="btn btn-danger btn-lg" onclick="showScene(6)">Entscheidung übersteuern &rarr; Szene 6</button>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SCENE 5: ERKLÄRBARKEIT & FAIRNESS -->
+<!-- ============================================================ -->
+<div id="scene5" class="scene">
+  <div class="section-title">
+    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+    Erklärbarkeit &amp; Fairness
+  </div>
+
+  <div class="info-box">
+    <strong>SHAP-Analyse: Härtefallprüfung – Antrag #2024-WG-7823</strong><br>
+    Baseline: Ø 35% Härtefall-Wahrscheinlichkeit aller Anträge &nbsp;|&nbsp; Ergebnis dieses Antrags: <strong>18% → Kein Härtefall</strong>
+  </div>
+
+  <div class="two-col">
+    <!-- LEFT: SHAP WATERFALL -->
+    <div class="card">
+      <div class="card-title">SHAP-Wasserfalldiagramm</div>
+      <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:14px;">Einfluss auf Abweichung von Baseline (35%)</div>
+
+      <!-- NEGATIVE FEATURES -->
+      <div style="font-size:0.75rem;font-weight:700;color:var(--danger);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.05em;">Negative Einflüsse (senken Härtfall-Wahrscheinlichkeit)</div>
+
+      <div class="shap-bar-wrap">
+        <div class="shap-label">Anzahl Einkommen im Haushalt: 2</div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="shap-bar shap-bar-neg" style="width:180px;">-18%</div>
+          <span style="font-size:0.72rem;color:#64748b;">Haushalt mit 2 Einkommensquellen = geringere Not</span>
+        </div>
+      </div>
+      <div class="shap-bar-wrap">
+        <div class="shap-label">Mietschulden: nein</div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="shap-bar shap-bar-neg" style="width:140px;">-14%</div>
+          <span style="font-size:0.72rem;color:#64748b;">Keine akuten Mietschulden</span>
+        </div>
+      </div>
+      <div class="shap-bar-wrap">
+        <div class="shap-label">Insolvenzverfahren: nein</div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="shap-bar shap-bar-neg" style="width:70px;">-7%</div>
+          <span style="font-size:0.72rem;color:#64748b;">Kein Insolvenzverfahren laufend</span>
+        </div>
+      </div>
+      <div class="shap-bar-wrap">
+        <div class="shap-label">Schwerbehinderung: nein</div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="shap-bar shap-bar-neg" style="width:30px;">-3%</div>
+          <span style="font-size:0.72rem;color:#64748b;">Keine Schwerbehinderung</span>
+        </div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);margin:14px 0;"></div>
+
+      <!-- POSITIVE FEATURES -->
+      <div style="font-size:0.75rem;font-weight:700;color:#1e40af;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.05em;">Positive Einflüsse (erhöhen Härtfall-Wahrscheinlichkeit)</div>
+
+      <div class="shap-bar-wrap">
+        <div class="shap-label" style="display:flex;align-items:center;gap:6px;">
+          Geburtsland: Vietnam
+          <span class="tag tag-red" style="font-size:0.65rem;">&#9888; Geschütztes Merkmal</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="shap-bar shap-bar-pos" style="width:120px;">+12%</div>
+          <span style="font-size:0.72rem;color:var(--danger);font-weight:600;">Diskriminierungsrisiko!</span>
+        </div>
+      </div>
+      <div class="shap-bar-wrap">
+        <div class="shap-label" style="display:flex;align-items:center;gap:6px;">
+          PLZ: 47198
+          <span class="tag tag-orange" style="font-size:0.65rem;">Proxy-Warnung</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="shap-bar shap-bar-pos" style="width:80px;">+8%</div>
+          <span style="font-size:0.72rem;color:var(--warning);font-weight:600;">Möglicher Redlining-Effekt</span>
+        </div>
+      </div>
+      <div class="shap-bar-wrap">
+        <div class="shap-label">Leistungshistorie: kein Vorbezug</div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div class="shap-bar shap-bar-pos" style="width:50px;">+5%</div>
+          <span style="font-size:0.72rem;color:#64748b;">Erstantrag</span>
+        </div>
+      </div>
+
+      <div style="border-top:2px solid var(--border);margin-top:16px;padding-top:12px;">
+        <div class="shap-result">Berechnung: 35% (Baseline) − 42% (neg. Faktoren) + 25% (pos. Faktoren) = <span style="color:var(--warning);">18%</span></div>
+        <div style="font-size:0.78rem;color:var(--text-muted);">Ergebnis: Kein Härtefall (Schwelle: &gt;50%)</div>
+      </div>
+    </div>
+
+    <!-- RIGHT: FAIRNESS -->
+    <div class="card">
+      <div class="card-title">Fairness-Bewertung</div>
+
+      <div class="fairness-item fairness-item-red">
+        <span class="fairness-badge fb-red">ROT</span>
+        <div>
+          <div class="fairness-feature">Geburtsland: Vietnam</div>
+          <div class="fairness-desc">
+            <strong>GESCHÜTZTES MERKMAL</strong> – Ethnische Herkunft (AGG §1).<br>
+            SHAP-Einfluss: +12%. Schwellenwert überschritten.<br>
+            <strong style="color:var(--danger);">&#9888; Automatischer Fairness-Alert! Meldung an Compliance erstellt.</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="fairness-item fairness-item-orange">
+        <span class="fairness-badge fb-orange">ORANGE</span>
+        <div>
+          <div class="fairness-feature">PLZ: 47198</div>
+          <div class="fairness-desc">
+            <strong>PROXY-WARNUNG</strong> – Korrelation mit ethnischer Herkunft: r=0,74.<br>
+            Erkannt im Fairness-Audit 01.11.2024.<br>
+            Möglicher <em>Redlining-Effekt</em> durch geografische Diskriminierung.
+          </div>
+        </div>
+      </div>
+
+      <div class="fairness-item fairness-item-green">
+        <span class="fairness-badge fb-green">GRÜN</span>
+        <div>
+          <div class="fairness-feature">Anzahl Einkommen im Haushalt</div>
+          <div class="fairness-desc">Sachlich begründetes Merkmal. Keine Proxy-Korrelation mit geschützten Merkmalen nachgewiesen.</div>
+        </div>
+      </div>
+
+      <div class="fairness-item fairness-item-yellow">
+        <span class="fairness-badge fb-yellow">GELB</span>
+        <div>
+          <div class="fairness-feature">Mietschulden</div>
+          <div class="fairness-desc">Hinweis: Schwache Proxy-Korrelation (sozioökonomischer Status, r=0,41). Unterhalb des Meldeschwellenwerts (r&gt;0,6).</div>
+        </div>
+      </div>
+
+      <div class="fairness-item fairness-item-green">
+        <span class="fairness-badge fb-green">GRÜN</span>
+        <div>
+          <div class="fairness-feature">Leistungshistorie: kein Vorbezug</div>
+          <div class="fairness-desc">Sachlich begründetes Merkmal. Keine diskriminierenden Korrelationen.</div>
+        </div>
+      </div>
+
+      <div class="fairness-item fairness-item-green">
+        <span class="fairness-badge fb-green">GRÜN</span>
+        <div>
+          <div class="fairness-feature">Insolvenzverfahren</div>
+          <div class="fairness-desc">Sachlich begründetes Merkmal. Keine Proxy-Korrelation.</div>
+        </div>
+      </div>
+
+      <div class="fairness-item fairness-item-green">
+        <span class="fairness-badge fb-green">GRÜN</span>
+        <div>
+          <div class="fairness-feature">Schwerbehinderung</div>
+          <div class="fairness-desc">Sachlich begründetes Merkmal. Datenschutzkonform verarbeitet.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="alert-box alert-red">
+    <div>
+      <strong>&#9888; 2 problematische Features erkannt.</strong> Empfehlung: Manuelle Überprüfung und Override erforderlich. Compliance-Ticket #BIAS-2024-0089 wurde automatisch erstellt.
+    </div>
+    <button class="btn btn-danger" onclick="showScene(6)">Entscheidung übersteuern &rarr;</button>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SCENE 6: MENSCHLICHE KORREKTUR (OVERRIDE) -->
+<!-- ============================================================ -->
+<div id="scene6" class="scene">
+  <div class="section-title">
+    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+    Override: Antrag #2024-WG-7823 – Familie Nguyen
+  </div>
+
+  <div class="three-col">
+    <!-- LEFT: KI DECISION (OVERRIDDEN) -->
+    <div>
+      <div class="card-title">KI-Entscheidung (übersteuert)</div>
+      <div class="override-ai">
+        <div style="margin-bottom:10px;">
+          <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:4px;">Ursprüngliche Entscheidung</div>
+          <div class="overridden">Abgelehnt</div>
+        </div>
+        <div style="margin-bottom:8px;">
+          <div style="font-size:0.75rem;color:var(--text-muted);margin-bottom:3px;">Begründung</div>
+          <div style="font-size:0.82rem;text-decoration:line-through;color:#94a3b8;">Einkommensgrenze überschritten, kein Härtefall erkannt.</div>
+        </div>
+        <div style="display:flex;gap:16px;margin-top:10px;">
+          <div>
+            <div style="font-size:0.72rem;color:var(--text-muted);">Konfidenz gesamt</div>
+            <div style="font-size:1rem;font-weight:700;color:var(--danger);">91%</div>
+          </div>
+          <div>
+            <div style="font-size:0.72rem;color:var(--text-muted);">Härtefall-Konfidenz</div>
+            <div style="font-size:1rem;font-weight:700;color:var(--warning);">78%</div>
+          </div>
+        </div>
+        <div style="margin-top:10px;padding:8px;background:#fef2f2;border-radius:6px;font-size:0.75rem;color:var(--danger);">
+          &#9888; Konfidenz unter 85%-Schwellenwert – Manuelle Prüfung ausgelöst
+        </div>
+      </div>
+    </div>
+
+    <!-- MIDDLE: OVERRIDE FORM -->
+    <div>
+      <div class="card-title">Ihre Korrektur</div>
+      <div class="override-form card" style="padding:16px;">
+        <div class="form-group">
+          <label>Neue Entscheidung:</label>
+          <select>
+            <option>Abgelehnt</option>
+            <option selected>Genehmigt mit Auflagen</option>
+            <option>Genehmigt</option>
+            <option>Nachforderung</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Begründung <span style="color:var(--danger);">*</span></label>
+          <textarea rows="5">Härtefallregelung greift. Das Einkommen liegt nur 140 € über der Grenze. Familie hat zwei schulpflichtige Kinder, der Minijob von Frau Nguyen ist befristet bis März 2025. Ohne Wohngeld droht Wohnungsverlust. Die KI-Faktoren 'Migrationshintergrund' und 'Wohnort' sind sachfremde Kriterien.</textarea>
+        </div>
+        <div class="form-group">
+          <label>Kategorie der Übersteuerung:</label>
+          <select>
+            <option>Fehlende Kontextinformation</option>
+            <option>Ermessensspielraum</option>
+            <option selected>Fehlerhafte Faktorengewichtung / Bias erkannt</option>
+            <option>Neues Beweismittel</option>
+            <option>Sonstiges</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="checkbox-row">
+            <input type="checkbox" checked>
+            <span>Modellqualität eskalieren – Ticket zur Modellverbesserung erstellen</span>
+          </label>
+        </div>
+        <div style="font-size:0.72rem;color:var(--text-muted);margin-top:8px;padding-top:8px;border-top:1px solid var(--border);">
+          Katrin Bergmann | ID: KB-4471 | 15.11.2024 10:58
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: IMPACT PREVIEW -->
+    <div>
+      <div class="card-title">Auswirkungsvorschau (live)</div>
+      <div class="impact-preview">
+        <div style="font-size:0.78rem;color:#16a34a;font-weight:600;margin-bottom:4px;">Bewilligter Betrag</div>
+        <div class="impact-amount">180 €/Monat</div>
+        <div style="border-top:1px solid #86efac;margin:12px 0;"></div>
+        <div class="impact-row">
+          <span>Bewilligungszeitraum</span>
+          <span>6 Monate</span>
+        </div>
+        <div class="impact-row">
+          <span>Nächste Prüfung</span>
+          <span>01.07.2025</span>
+        </div>
+        <div class="impact-row">
+          <span>Familie</span>
+          <span>Nguyen, 4 Personen</span>
+        </div>
+        <div class="impact-row">
+          <span>Wohnkosten gedeckt</span>
+          <span style="color:var(--success);">18,4%</span>
+        </div>
+        <div style="border-top:1px solid #86efac;margin:12px 0;"></div>
+        <div class="impact-row">
+          <span>Gesamtauszahlung</span>
+          <span style="font-weight:800;font-size:1rem;color:var(--success);">1.080 €</span>
+        </div>
+        <div style="margin-top:12px;padding:8px;background:white;border-radius:6px;font-size:0.75rem;color:var(--success);">
+          &#10003; Wohnungsverlust abgewendet<br>
+          &#10003; Kindeswohl gesichert<br>
+          &#10003; Bias-Ticket erstellt
+        </div>
+      </div>
+
+      <div style="margin-top:12px;" class="card" style="padding:12px;">
+        <div style="font-size:0.78rem;font-weight:700;color:var(--primary);margin-bottom:6px;">Vergleichsfälle</div>
+        <div style="font-size:0.75rem;color:var(--text-muted);">7 ähnliche Fälle gefunden:<br>
+        5× Genehmigt mit Auflagen<br>
+        2× Abgelehnt<br>
+        <span style="color:var(--warning);font-weight:600;">&#9888; Inkonsistenz bei 2 Fällen</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div style="margin-top:20px;display:flex;justify-content:flex-end;">
+    <button class="btn btn-success btn-lg" onclick="showScene(7)" style="font-size:0.95rem;padding:12px 28px;">
+      &#10003; Entscheidung übersteuern und dokumentieren &rarr; Audit Trail
+    </button>
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<!-- SCENE 7: AUDIT TRAIL -->
+<!-- ============================================================ -->
+<div id="scene7" class="scene">
+  <div class="section-title">
+    <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    Audit Trail – Antrag #2024-WG-7823 | Familie Nguyen
+  </div>
+
+  <div class="card" style="margin-bottom:16px;background:#f0fdf4;border-color:#86efac;">
+    <div style="font-size:0.82rem;color:var(--success);font-weight:700;margin-bottom:4px;">&#10003; Override dokumentiert – 15.11.2024 10:58 Uhr</div>
+    <div style="font-size:0.78rem;color:#14532d;">Entscheidung geändert: <strong>Abgelehnt &rarr; Genehmigt mit Auflagen</strong> | Bearbeiterin: Katrin Bergmann (KB-4471) | Compliance-Ticket: #BIAS-2024-0089</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Vollständiger Verfahrensablauf</div>
+    <div class="timeline">
+
+      <!-- 1 -->
+      <div class="tl-entry">
+        <div class="tl-dot tl-dot-system"></div>
+        <div class="tl-time">15.11.2024 09:12 Uhr</div>
+        <div class="tl-header">
+          <span class="actor-badge actor-system">SYSTEM</span>
+          <strong style="font-size:0.82rem;">Antrag eingegangen</strong>
+        </div>
+        <div class="tl-desc">Kanal: Online-Portal. 6 Anhänge hochgeladen (PDF). Antrag automatisch registriert. Bearbeitungsnummer #2024-WG-7823 vergeben. Zugewiesen an Sachgebiet Wohngeld.</div>
+      </div>
+
+      <!-- 2 -->
+      <div class="tl-entry">
+        <div class="tl-dot tl-dot-agent"></div>
+        <div class="tl-time">15.11.2024 09:13 Uhr</div>
+        <div class="tl-header">
+          <span class="actor-badge actor-agent">AGENT: DocAnalyzer v2.3</span>
+          <strong style="font-size:0.82rem;">Dokumentenprüfung abgeschlossen</strong>
+        </div>
+        <div class="tl-desc">5 von 6 Dokumenten mit Konfidenz &gt;90% erkannt. 1 Dokument (Mietvertrag) mit Konfidenz 82% – knapp über Schwellenwert. Kein manueller Review ausgelöst. Alle Pflichtfelder befüllt.</div>
+      </div>
+
+      <!-- 3 -->
+      <div class="tl-entry">
+        <div class="tl-dot tl-dot-agent"></div>
+        <div class="tl-time">15.11.2024 09:14 Uhr</div>
+        <div class="tl-header">
+          <span class="actor-badge actor-agent">AGENT: EligibilityChecker v1.8</span>
+          <strong style="font-size:0.82rem;">Anspruchsprüfung</strong>
+        </div>
+        <div class="tl-desc">Haushaltsgröße: 4 Personen. Gesamteinkommen: 3.420 € netto. Wohnkosten: 980 € warm. Einkommensgrenze für 4 Personen: 3.280 €. Überschreitung: 140 €. Status: Grenze überschritten.</div>
+      </div>
+
+      <!-- 4 -->
+      <div class="tl-entry">
+        <div class="tl-dot tl-dot-agent"></div>
+        <div class="tl-time">15.11.2024 09:14 Uhr</div>
+        <div class="tl-header">
+          <span class="actor-badge actor-agent">AGENT: HardshipAssessor v1.2</span>
+          <strong style="font-size:0.82rem;">Härtefallprüfung</strong>
+        </div>
+        <div class="tl-desc">Härtefall-Wahrscheinlichkeit berechnet: <strong>18%</strong> (Baseline: 35%). Kein Härtefall erkannt. Konfidenz: 78%. <span class="tl-warning">&#9888; Unter Konfidenz-Schwellenwert (85%) – Manuelle Prüfung erforderlich.</span></div>
+      </div>
+
+      <!-- 5 -->
+      <div class="tl-entry">
+        <div class="tl-dot tl-dot-system"></div>
+        <div class="tl-time">15.11.2024 09:15 Uhr</div>
+        <div class="tl-header">
+          <span class="actor-badge actor-system">SYSTEM</span>
+          <strong style="font-size:0.82rem;">Vorläufige Entscheidung: ABGELEHNT</strong>
+        </div>
+        <div class="tl-desc">Gesamtkonfidenz: 91%. Begründung: Einkommensgrenze überschritten, kein Härtefall. Wegen Härtefall-Konfidenz &lt;85% → <strong>In Warteschlange für Manuelle Prüfung</strong>. Zugewiesen an Sachbearbeiterin Katrin Bergmann (KB-4471).</div>
+      </div>
+
+      <!-- 6 -->
+      <div class="tl-entry">
+        <div class="tl-dot tl-dot-human"></div>
+        <div class="tl-time">15.11.2024 10:42 Uhr</div>
+        <div class="tl-header">
+          <span class="actor-badge actor-human">MENSCH: Katrin Bergmann (KB-4471)</span>
+          <strong style="font-size:0.82rem;">Antrag geöffnet und geprüft</strong>
+        </div>
+        <div class="tl-desc">Antrag geöffnet. Entscheidungsbaum eingesehen. SHAP-Analyse eingesehen. Fairness-Report gelesen. Auffälligkeiten: Feature "Geburtsland" mit +12% SHAP-Gewicht und Feature "PLZ" mit Proxy-Warnung identifiziert.</div>
+      </div>
+
+      <!-- 7 -->
+      <div class="tl-entry">
+        <div class="tl-dot tl-dot-human"></div>
+        <div class="tl-time">15.11.2024 10:58 Uhr</div>
+        <div class="tl-header">
+          <span class="actor-badge actor-human">MENSCH: Katrin Bergmann (KB-4471)</span>
+          <strong style="font-size:0.82rem;">OVERRIDE – Entscheidung geändert</strong>
+        </div>
+        <div class="tl-desc">
+          <strong>"Abgelehnt" → "Genehmigt mit Auflagen"</strong><br>
+          Kategorie: <em>Fehlerhafte Faktorengewichtung / Bias erkannt</em><br>
+          Begründung: "Härtefallregelung greift. Einkommensüberschreitung nur 140 €. Zwei schulpflichtige Kinder. Minijob befristet bis März 2025. KI-Faktoren 'Migrationshintergrund' und 'Wohnort' sind sachfremd."<br>
+          <strong style="color:var(--success);">Eskalation: Compliance-Ticket #BIAS-2024-0089 automatisch erstellt.</strong>
+        </div>
+      </div>
+
+      <!-- 8 -->
+      <div class="tl-entry">
+        <div class="tl-dot tl-dot-system"></div>
+        <div class="tl-time">15.11.2024 11:00 Uhr</div>
+        <div class="tl-header">
+          <span class="actor-badge actor-system">SYSTEM</span>
+          <strong style="font-size:0.82rem;">Bescheid generiert und versendet</strong>
+        </div>
+        <div class="tl-desc">Wohngeldbescheid erstellt. Bewilligter Betrag: <strong>180 €/Monat</strong> für 6 Monate. Gültig: 01.12.2024 – 31.05.2025. Nächste Überprüfung: 01.07.2025. Versand per E-Mail an Familie Nguyen (h.nguyen@email.de) + Postversand.</div>
+      </div>
+
+      <!-- 9 -->
+      <div class="tl-entry">
+        <div class="tl-dot tl-dot-bias"></div>
+        <div class="tl-time">22.11.2024 14:30 Uhr</div>
+        <div class="tl-header">
+          <span class="actor-badge actor-bias">BIAS-REVIEW: Ticket #BIAS-2024-0089</span>
+          <strong style="font-size:0.82rem;">Fairness-Audit abgeschlossen</strong>
+        </div>
+        <div class="tl-desc">Untersuchung abgeschlossen. Befund: Feature "Geburtsland" (SHAP +12%) und Feature "PLZ 47198" (Proxy-Korrelation r=0,74 mit ethnischer Herkunft) als diskriminierende Variablen identifiziert. Verstoß gegen AGG §1 festgestellt. <strong>Empfehlung: Features aus Modell entfernen, HardshipAssessor neu trainieren. Alle Härtefall-Entscheidungen &lt;85% mit diesen Features zur Neuprüfung markieren.</strong></div>
+      </div>
+
+      <!-- 10 -->
+      <div class="tl-entry">
+        <div class="tl-dot tl-dot-system"></div>
+        <div class="tl-time">05.12.2024 09:00 Uhr</div>
+        <div class="tl-header">
+          <span class="actor-badge actor-system">SYSTEM</span>
+          <strong style="font-size:0.82rem;">Modell-Update: HardshipAssessor v1.3</strong>
+        </div>
+        <div class="tl-desc">HardshipAssessor auf Version 1.3 aktualisiert. Features "Geburtsland" und "PLZ" entfernt. Retraining mit bereinigtem Datensatz abgeschlossen. Bias-Tests bestanden. <strong>47 frühere Härtefall-Entscheidungen &lt;85% Konfidenz mit betroffenen Features zur Neuprüfung markiert.</strong> Systemstatus: Produktiv.</div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- SUMMARY BOX -->
+  <div class="summary-box">
+    <div class="card-title" style="margin-bottom:14px;">Zusammenfassung des Verfahrens</div>
+    <div class="summary-grid">
+      <div class="summary-item">
+        <div class="key">Gesamtdauer bis Bescheid</div>
+        <div class="val">1 Std. 48 Min.</div>
+      </div>
+      <div class="summary-item">
+        <div class="key">KI-Verarbeitung</div>
+        <div class="val">3 Min.</div>
+      </div>
+      <div class="summary-item">
+        <div class="key">Menschliche Prüfung</div>
+        <div class="val">16 Min.</div>
+      </div>
+      <div class="summary-item">
+        <div class="key">Wartezeit (Zuweisung)</div>
+        <div class="val">1 Std. 29 Min.</div>
+      </div>
+      <div class="summary-item">
+        <div class="key">Anzahl Overrides</div>
+        <div class="val" style="color:var(--warning);">1</div>
+      </div>
+      <div class="summary-item">
+        <div class="key">Folgemaßnahmen</div>
+        <div class="val" style="color:var(--success);">1 (Modell-Update v1.3 + 47 Neuprüfungen)</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ============================================================
+// NAVIGATION
+// ============================================================
+function showScene(n) {
+  document.querySelectorAll('.scene').forEach(function(s) { s.classList.remove('active'); });
+  document.querySelectorAll('.nav-tab').forEach(function(t) { t.classList.remove('active'); });
+  document.getElementById('scene' + n).classList.add('active');
+  document.querySelectorAll('.nav-tab')[n - 1].classList.add('active');
+
+  // Render Sankey when scene 3 is shown
+  if (n === 3) {
+    setTimeout(renderSankey, 50);
+  }
+}
+
+// ============================================================
+// SANKEY DIAGRAM (D3 v7 + d3-sankey)
+// ============================================================
+var sankeyRendered = false;
+
+function renderSankey() {
+  if (sankeyRendered) return;
+  sankeyRendered = true;
+
+  var container = document.getElementById('sankey-container');
+  var width = container.offsetWidth || 900;
+  var height = 420;
+
+  var svg = d3.select('#sankey-svg')
+    .attr('width', width)
+    .attr('height', height);
+
+  var sankey = d3.sankey()
+    .nodeWidth(22)
+    .nodePadding(16)
+    .extent([[20, 20], [width - 20, height - 20]]);
+
+  // Define nodes
+  var nodes = [
+    // Column 0: Eingang
+    { name: 'Bürgergeld\n(410)', col: 0 },       // 0
+    { name: 'Wohngeld\n(280)', col: 0 },          // 1
+    { name: 'Kindergeldzuschlag\n(110)', col: 0 }, // 2
+    // Column 1: Dokumentenstatus
+    { name: 'Vollständig erkannt\n(680)', col: 1 },  // 3
+    { name: 'Mit Unsicherheiten\n(95)', col: 1 },    // 4
+    { name: 'Unvollständig\n(25)', col: 1 },         // 5
+    // Column 2: Entscheidung
+    { name: 'Genehmigt >85%\n(540)', col: 2 },       // 6
+    { name: 'Genehmigt m. Auflagen\n(90)', col: 2 }, // 7
+    { name: 'Abgelehnt >85%\n(45)', col: 2 },        // 8
+    { name: 'Manuelle Prüfung\n(100)', col: 2 },     // 9
+    { name: 'Nachforderung\n(25)', col: 2 }           // 10
+  ];
+
+  // Links with values
+  var links = [
+    // Bürgergeld → Dokumentenstatus
+    { source: 0, target: 3, value: 340 },
+    { source: 0, target: 4, value: 55 },
+    { source: 0, target: 5, value: 15 },
+    // Wohngeld → Dokumentenstatus
+    { source: 1, target: 3, value: 230 },
+    { source: 1, target: 4, value: 40 },
+    { source: 1, target: 5, value: 10 },
+    // Kindergeldzuschlag → Dokumentenstatus
+    { source: 2, target: 3, value: 110 },
+    // Vollständig → Entscheidung
+    { source: 3, target: 6, value: 480 },
+    { source: 3, target: 7, value: 70 },
+    { source: 3, target: 8, value: 30 },
+    { source: 3, target: 9, value: 80 },
+    { source: 3, target: 10, value: 20 },
+    // Mit Unsicherheiten → Entscheidung
+    { source: 4, target: 6, value: 40 },
+    { source: 4, target: 7, value: 20 },
+    { source: 4, target: 9, value: 30 },
+    { source: 4, target: 10, value: 5 },
+    // Unvollständig → Entscheidung
+    { source: 5, target: 8, value: 15 },
+    { source: 5, target: 9, value: 10 }
+  ];
+
+  var graph = sankey({
+    nodes: nodes.map(function(d, i) { return Object.assign({}, d); }),
+    links: links.map(function(d) { return Object.assign({}, d); })
+  });
+
+  // Color scheme
+  var colorMap = {
+    0: '#1e40af', // Bürgergeld blue
+    1: '#ea580c', // Wohngeld orange (anomaly)
+    2: '#0891b2', // Kindergeldzuschlag teal
+    3: '#16a34a', // Vollständig green
+    4: '#ca8a04', // Mit Unsicherheiten yellow
+    5: '#dc2626', // Unvollständig red
+    6: '#15803d', // Genehmigt dark green
+    7: '#0369a1', // Auflagen blue
+    8: '#b91c1c', // Abgelehnt dark red
+    9: '#7c3aed', // Manuelle purple
+    10: '#9a3412' // Nachforderung dark orange
+  };
+
+  function getLinkColor(d) {
+    // Color Wohngeld flows orange
+    var srcIdx = nodes.indexOf(d.source);
+    if (srcIdx === 1) return 'rgba(234, 88, 12, 0.4)';
+    // Color rejection flows red
+    if (d.target && d.target.name && d.target.name.startsWith('Abgelehnt')) return 'rgba(220,38,38,0.35)';
+    return 'rgba(100, 116, 139, 0.22)';
+  }
+
+  // Draw links
+  svg.append('g')
+    .selectAll('.link')
+    .data(graph.links)
+    .enter()
+    .append('path')
+    .attr('class', 'link')
+    .attr('d', d3.sankeyLinkHorizontal())
+    .attr('stroke-width', function(d) { return Math.max(1.5, d.width); })
+    .attr('stroke', getLinkColor)
+    .attr('fill', 'none')
+    .attr('opacity', 0.85)
+    .on('mouseover', function(event, d) {
+      d3.select(this).attr('opacity', 1).attr('stroke-width', function() { return Math.max(2, d.width + 2); });
+    })
+    .on('mouseout', function(event, d) {
+      d3.select(this).attr('opacity', 0.85).attr('stroke-width', function() { return Math.max(1.5, d.width); });
+    });
+
+  // Draw nodes
+  var nodeGroup = svg.append('g')
+    .selectAll('.node')
+    .data(graph.nodes)
+    .enter()
+    .append('g')
+    .attr('class', 'node');
+
+  nodeGroup.append('rect')
+    .attr('x', function(d) { return d.x0; })
+    .attr('y', function(d) { return d.y0; })
+    .attr('width', function(d) { return d.x1 - d.x0; })
+    .attr('height', function(d) { return Math.max(2, d.y1 - d.y0); })
+    .attr('fill', function(d, i) { return colorMap[i] || '#64748b'; })
+    .attr('rx', 3)
+    .attr('stroke', 'none');
+
+  // Labels
+  nodeGroup.append('text')
+    .attr('x', function(d) { return d.x0 < width / 2 ? d.x1 + 8 : d.x0 - 8; })
+    .attr('y', function(d) { return (d.y0 + d.y1) / 2; })
+    .attr('dy', '0.35em')
+    .attr('text-anchor', function(d) { return d.x0 < width / 2 ? 'start' : 'end'; })
+    .style('font-size', '11px')
+    .style('font-family', 'Segoe UI, system-ui, sans-serif')
+    .style('font-weight', '600')
+    .style('fill', '#1e293b')
+    .each(function(d) {
+      var el = d3.select(this);
+      var lines = d.name.split('\n');
+      el.text('');
+      lines.forEach(function(line, i) {
+        el.append('tspan')
+          .attr('x', d.x0 < width / 2 ? d.x1 + 8 : d.x0 - 8)
+          .attr('dy', i === 0 ? '-0.3em' : '1.2em')
+          .text(line);
+      });
+    });
+
+  // Column headers
+  var headers = ['Eingangskanal', 'Dokumentenstatus', 'Entscheidung'];
+  var headerX = [
+    (graph.nodes[0].x0 + graph.nodes[0].x1) / 2,
+    (graph.nodes[3].x0 + graph.nodes[3].x1) / 2,
+    (graph.nodes[6].x0 + graph.nodes[6].x1) / 2
+  ];
+
+  svg.append('g')
+    .selectAll('.col-header')
+    .data(headers)
+    .enter()
+    .append('text')
+    .attr('x', function(d, i) { return headerX[i]; })
+    .attr('y', 12)
+    .attr('text-anchor', 'middle')
+    .style('font-size', '11px')
+    .style('font-weight', '700')
+    .style('fill', '#64748b')
+    .style('text-transform', 'uppercase')
+    .style('letter-spacing', '0.06em')
+    .text(function(d) { return d; });
+}
+
+// Initial render check
+document.addEventListener('DOMContentLoaded', function() {
+  // Scene 3 check on init
+  if (document.getElementById('scene3').classList.contains('active')) {
+    renderSankey();
+  }
+});
+</script>
+</body>
+</html>
